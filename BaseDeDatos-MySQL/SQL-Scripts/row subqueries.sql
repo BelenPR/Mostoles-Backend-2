@@ -55,17 +55,34 @@ describe t4;
 drop table if exists t5;
 
 create temporary table t5 select CountryCode, Language, IsOfficial from countrylanguage;
+alter table t5 add constraint primary key (CountryCode, Language);
 
 -- Previamente t6
 drop table if exists t6;
 
+-- Está mal, mirar por qué
 create temporary table t6 select CountryCode, Language, IsOfficial 
 from countrylanguage 
 where CountryCode in 
-(select CountryCode from 
-(select CountryCode, COUNT(IsOfficial) `numOficiales` from countrylanguage where IsOfficial = 'T' group by CountryCode having `numOficiales` < 4) c1);
+	(select CountryCode 
+		from (select CountryCode, COUNT(IsOfficial) `numOficiales` 
+			  from countrylanguage 
+			  where IsOfficial = 'T' 
+			  group by CountryCode 
+			  having `numOficiales` < 4) c1);
+
+-- o (esto sí está bien)
+create temporary table t6 select co.Code, co.Name, co.Continent, co.Region, count(cl.Language) `Total idiomas`
+from country co left join countrylanguage cl on co.Code = cl.CountryCode
+and cl.IsOfficial = 'T'
+group by co.code, co.Name, co.Continent, co.Region
+having `Total idiomas` < 4;
+
+delete t4 from t4 join t6 on t4.Code = t6.Code;
 
 start transaction;
+
+table t6;
 
 delete t4 from t4 join t6 on t4.Code = t6.CountryCode;
 
